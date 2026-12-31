@@ -75,7 +75,7 @@ try {
 
 const api = (path, accept, opt = {}) => fetch(
   `https://api.github.com/repos/${$("owner").value.trim()}/${$("repo").value.trim()}${path}`,
-  {...opt, cache: "no-store", headers: {Authorization: "Bearer " + $("token").value.trim(), Accept: accept || "application/vnd.github+json"}});
+  {...opt, cache: "no-store", headers: {Authorization: "Bearer " + $("token").value.replace(/[^A-Za-z0-9_]/g, ""), Accept: accept || "application/vnd.github+json"}});
 
 const b64 = blob => new Promise((ok, no) => {
   const r = new FileReader();
@@ -88,7 +88,7 @@ const b64 = blob => new Promise((ok, no) => {
 const send = (path, body) => new Promise((ok, no) => {
   const x = new XMLHttpRequest();
   x.open("PUT", `https://api.github.com/repos/${$("owner").value.trim()}/${$("repo").value.trim()}/contents/${path}`);
-  x.setRequestHeader("Authorization", "Bearer " + $("token").value.trim());
+  x.setRequestHeader("Authorization", "Bearer " + $("token").value.replace(/[^A-Za-z0-9_]/g, ""));
   x.setRequestHeader("Accept", "application/vnd.github+json");
   x.upload.onprogress = ev => {
     if (!ev.lengthComputable) return;
@@ -96,7 +96,7 @@ const send = (path, body) => new Promise((ok, no) => {
     $("bar").value = p;
     say(p < 100 ? `در حال آپلود ${path}: ${p}٪` : "آپلود شد، منتظر تأیید گیت‌هاب …");
   };
-  x.onload = () => x.status < 300 ? ok() : no(Error("آپلود نشد، خطای " + x.status));
+  x.onload = () => x.status < 300 ? ok() : no(Error("آپلود نشد، خطای " + x.status + ": " + x.responseText.slice(0, 200)));
   x.onerror = () => no(Error("ارتباط قطع شد. دوباره امتحان کنید."));
   $("bar").value = 0;
   $("bar").hidden = false;
@@ -140,7 +140,7 @@ async function run(job) {
 $("login").onclick = () => run(async () => {
   await load();
   try {
-    if ($("keep").checked) localStorage.setItem("atshop-token", $("token").value.trim());
+    if ($("keep").checked) localStorage.setItem("atshop-token", $("token").value.replace(/[^A-Za-z0-9_]/g, ""));
     else localStorage.removeItem("atshop-token");
   } catch {}
   $("panel").hidden = false;
