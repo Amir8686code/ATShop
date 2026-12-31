@@ -41,6 +41,7 @@ button:disabled{opacity:.5}
 <label><input id="keep" type="checkbox"> توکن روی این دستگاه بماند</label>
 <button id="login">ورود</button>
 <p id="msg" role="status" class="meta"></p>
+<progress id="bar" max="100" value="0" hidden style="width:100%;height:18px;accent-color:var(--brand)"></progress>
 <fieldset id="panel" hidden style="border:0;padding:0">
 <label>برنامه<select id="pick"></select></label>
 <label>اسم برنامه<input id="name"></label>
@@ -83,14 +84,32 @@ const b64 = blob => new Promise((ok, no) => {
   r.readAsDataURL(blob);
 });
 
+// fetch درصد آپلود را نمی‌دهد، برای همین از XMLHttpRequest استفاده شده
+const send = (path, body) => new Promise((ok, no) => {
+  const x = new XMLHttpRequest();
+  x.open("PUT", `https://api.github.com/repos/${$("owner").value.trim()}/${$("repo").value.trim()}/contents/${path}`);
+  x.setRequestHeader("Authorization", "Bearer " + $("token").value.trim());
+  x.setRequestHeader("Accept", "application/vnd.github+json");
+  x.upload.onprogress = ev => {
+    if (!ev.lengthComputable) return;
+    const p = Math.floor(ev.loaded / ev.total * 100);
+    $("bar").value = p;
+    say(p < 100 ? `در حال آپلود ${path}: ${p}٪` : "آپلود شد، منتظر تأیید گیت‌هاب …");
+  };
+  x.onload = () => x.status < 300 ? ok() : no(Error("آپلود نشد، خطای " + x.status));
+  x.onerror = () => no(Error("ارتباط قطع شد. دوباره امتحان کنید."));
+  $("bar").value = 0;
+  $("bar").hidden = false;
+  x.send(body);
+});
+
 async function put(path, blob) {
   say("در حال آپلود " + path + " …");
   const old = await api("/contents/" + path, "application/vnd.github.object+json");
   if (!old.ok && old.status !== 404) throw Error("خطای گیت‌هاب " + old.status);
   const body = {message: "update " + path, content: await b64(blob)};
   if (old.ok) body.sha = (await old.json()).sha;
-  const r = await api("/contents/" + path, null, {method: "PUT", body: JSON.stringify(body)});
-  if (!r.ok) throw Error("آپلود نشد، خطای " + r.status);
+  await send(path, JSON.stringify(body));
 }
 
 async function load() {
@@ -114,6 +133,7 @@ function fill(id) {
 async function run(job) {
   $("login").disabled = $("panel").disabled = true;
   try { await job(); } catch (err) { say(err.message); }
+  $("bar").hidden = true;
   $("login").disabled = $("panel").disabled = false;
 }
 
